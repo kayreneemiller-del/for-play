@@ -180,6 +180,5 @@ export const HARMONIES_LANDSCAPES = [
   { key: 'water', label: 'Water', icon: '💧', hint: 'Longest river: 2→2, 3→5, 4→8, 5→11, 6→15, +4 each beyond', bg: 'rgba(56,189,248,0.18)' },
 ]
 
-// Animal cards: the pad has a column of slots, one score per card.
-export const HARMONIES_MIN_ANIMAL_SLOTS = 4
-export const HARMONIES_MAX_ANIMAL_SLOTS = 9
+// Animal cards: the pad has a fixed column of 8 slots, one score per card.
+export const HARMONIES_ANIMAL_SLOTS = 8

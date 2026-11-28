@@ -1,11 +1,9 @@
 import { useState } from 'react'
-import ScoreInput from '../../components/ScoreInput'
 import PillButton from '../../components/PillButton'
 import {
   HARMONIES,
   HARMONIES_LANDSCAPES,
-  HARMONIES_MIN_ANIMAL_SLOTS,
-  HARMONIES_MAX_ANIMAL_SLOTS,
+  HARMONIES_ANIMAL_SLOTS,
 } from '../../constants/games'
 import { KAYRA, MAT } from '../../constants/players'
 import { usePlayerLabels } from '../../context/CoupleContext'
@@ -15,16 +13,32 @@ const sum = (arr) => arr.reduce((s, v) => s + (v ?? 0), 0)
 
 const emptyPlayer = () => ({
   ...Object.fromEntries(HARMONIES_LANDSCAPES.map((l) => [l.key, null])),
-  animals: Array(HARMONIES_MIN_ANIMAL_SLOTS).fill(null),
+  animals: Array(HARMONIES_ANIMAL_SLOTS).fill(null),
 })
 
 const habitatTotal = (p) => sum(HARMONIES_LANDSCAPES.map((l) => p[l.key]))
 const animalTotal = (p) => sum(p.animals)
 
+// Compact numeric cell, sized to fit two pads side by side on a phone.
+function Cell({ value, onChange }) {
+  return (
+    <input
+      type="text"
+      inputMode="numeric"
+      pattern="[0-9]*"
+      value={value ?? ''}
+      onChange={(e) => {
+        const raw = e.target.value.replace(/[^0-9]/g, '')
+        onChange(raw === '' ? null : parseInt(raw, 10))
+      }}
+      className="bg-surface-2 border border-white/20 rounded-lg text-lg font-mono tabular text-white text-center focus:outline-none focus:border-gold w-full h-10"
+    />
+  )
+}
+
 export default function HarmoniesForm({ onSave }) {
   const playerLabels = usePlayerLabels()
   const [scores, setScores] = useState({ [KAYRA]: emptyPlayer(), [MAT]: emptyPlayer() })
-  const [slots, setSlots] = useState(HARMONIES_MIN_ANIMAL_SLOTS)
   const [date, setDate] = useState(today())
   const [notes, setNotes] = useState('')
 
@@ -37,15 +51,6 @@ export default function HarmoniesForm({ onSave }) {
       animals[i] = val
       return { ...prev, [player]: { ...prev[player], animals } }
     })
-
-  const addSlot = () => {
-    if (slots >= HARMONIES_MAX_ANIMAL_SLOTS) return
-    setSlots(slots + 1)
-    setScores((prev) => ({
-      [KAYRA]: { ...prev[KAYRA], animals: [...prev[KAYRA].animals, null] },
-      [MAT]: { ...prev[MAT], animals: [...prev[MAT].animals, null] },
-    }))
-  }
 
   const totals = {}
   for (const p of [KAYRA, MAT]) {
@@ -83,82 +88,56 @@ export default function HarmoniesForm({ onSave }) {
     })
   }
 
-  const Header = ({ first }) => (
-    <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-4 py-3 bg-surface-2 border-b border-white/10">
-      <div className="text-xs text-cream/50 uppercase tracking-wider">{first}</div>
-      <div className="text-xs text-teal font-bold uppercase tracking-wider w-20 text-center">{playerLabels[KAYRA]}</div>
-      <div className="text-xs text-magenta font-bold uppercase tracking-wider w-20 text-center">{playerLabels[MAT]}</div>
-    </div>
-  )
+  const Pad = ({ player, color }) => {
+    const t = totals[player]
+    return (
+      <div className="bg-surface rounded-2xl overflow-hidden border border-white/10 flex flex-col">
+        <div className={`px-3 py-2 bg-surface-2 border-b border-white/10 text-center text-xs font-bold uppercase tracking-wider ${color}`}>
+          {playerLabels[player]}
+        </div>
 
-  const Subtotal = ({ label, k }) => (
-    <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-4 py-2 bg-surface-2 border-b border-white/10 items-center">
-      <div className="text-xs font-bold text-gold uppercase tracking-wider">{label}</div>
-      <div className="w-20 text-center text-lg font-mono font-bold text-teal tabular">{totals[KAYRA][k]}</div>
-      <div className="w-20 text-center text-lg font-mono font-bold text-magenta tabular">{totals[MAT][k]}</div>
-    </div>
-  )
+        {/* Landscapes */}
+        <div className="px-3 pt-2 text-[10px] text-cream/50 uppercase tracking-wider">Landscapes</div>
+        {HARMONIES_LANDSCAPES.map((cat) => (
+          <div key={cat.key} className="flex items-center gap-2 px-3 py-1" style={{ background: cat.bg }}>
+            <span className="text-xl w-7 text-center" title={cat.label}>{cat.icon}</span>
+            <Cell value={scores[player][cat.key]} onChange={(v) => setScore(player, cat.key, v)} />
+          </div>
+        ))}
+
+        {/* Animal cards */}
+        <div className="px-3 pt-3 text-[10px] text-cream/50 uppercase tracking-wider">Animal cards</div>
+        {scores[player].animals.map((val, i) => (
+          <div key={i} className="flex items-center gap-2 px-3 py-1">
+            <span className="text-xs text-cream/40 w-7 text-center">{i + 1}</span>
+            <Cell value={val} onChange={(v) => setAnimal(player, i, v)} />
+          </div>
+        ))}
+
+        {/* Pad bottom: habitats + animals = total */}
+        <div className="mt-2 px-3 py-3 bg-surface-2 border-t border-white/10 text-center">
+          <div className="flex items-center justify-center gap-2 text-sm font-mono tabular text-cream/70">
+            <span title="Habitats">{t.habitats}</span>
+            <span className="text-cream/40">+</span>
+            <span title="Animals">{t.animals}</span>
+          </div>
+          <div className="text-[10px] text-cream/40 uppercase tracking-wider">habitats + animals</div>
+          <div className={`text-3xl font-mono font-bold tabular mt-1 ${color}`}>= {t.total}</div>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-4">
-      {/* Landscapes */}
-      <div className="bg-surface rounded-2xl overflow-hidden border border-white/10">
-        <Header first="Landscapes" />
-        {HARMONIES_LANDSCAPES.map((cat) => (
-          <div
-            key={cat.key}
-            className="grid grid-cols-[1fr_auto_auto] gap-2 px-4 py-2 border-b border-white/5 items-center"
-            style={{ background: cat.bg }}
-          >
-            <div>
-              <div className="text-sm text-cream/90">{cat.icon} {cat.label}</div>
-              <div className="text-[11px] leading-tight text-cream/50">{cat.hint}</div>
-            </div>
-            <div className="w-20">
-              <ScoreInput value={scores[KAYRA][cat.key]} onChange={(v) => setScore(KAYRA, cat.key, v)} />
-            </div>
-            <div className="w-20">
-              <ScoreInput value={scores[MAT][cat.key]} onChange={(v) => setScore(MAT, cat.key, v)} />
-            </div>
-          </div>
-        ))}
-        <Subtotal label="Habitats" k="habitats" />
-      </div>
+      <p className="text-xs text-cream/50">
+        Fill in each player's pad top to bottom: one total per landscape, then the score of each animal card
+        (the lowest number still showing on its track).
+      </p>
 
-      {/* Animal cards */}
-      <div className="bg-surface rounded-2xl overflow-hidden border border-white/10">
-        <Header first="Animal Cards" />
-        <div className="px-4 py-2 text-[11px] text-cream/50 border-b border-white/5">
-          One score per animal card — the lowest number still showing on its track.
-        </div>
-        {Array.from({ length: slots }, (_, i) => (
-          <div key={i} className="grid grid-cols-[1fr_auto_auto] gap-2 px-4 py-2 border-b border-white/5 items-center">
-            <div className="text-sm text-cream/80">🐾 Card {i + 1}</div>
-            <div className="w-20">
-              <ScoreInput value={scores[KAYRA].animals[i]} onChange={(v) => setAnimal(KAYRA, i, v)} />
-            </div>
-            <div className="w-20">
-              <ScoreInput value={scores[MAT].animals[i]} onChange={(v) => setAnimal(MAT, i, v)} />
-            </div>
-          </div>
-        ))}
-        {slots < HARMONIES_MAX_ANIMAL_SLOTS && (
-          <button
-            type="button"
-            onClick={addSlot}
-            className="w-full py-2 text-xs text-cream/50 hover:text-gold border-b border-white/5"
-          >
-            + Add animal card
-          </button>
-        )}
-        <Subtotal label="Animals" k="animals" />
-
-        {/* Pad bottom: habitats + animals = total */}
-        <div className="grid grid-cols-[1fr_auto_auto] gap-2 px-4 py-3 bg-surface-2">
-          <div className="text-sm font-bold text-gold uppercase tracking-wider">Total</div>
-          <div className="w-20 text-center text-2xl font-mono font-bold text-teal tabular">{totals[KAYRA].total}</div>
-          <div className="w-20 text-center text-2xl font-mono font-bold text-magenta tabular">{totals[MAT].total}</div>
-        </div>
+      <div className="grid grid-cols-2 gap-2 items-start">
+        {Pad({ player: KAYRA, color: 'text-teal' })}
+        {Pad({ player: MAT, color: 'text-magenta' })}
       </div>
 
       <div className={`text-center text-lg font-display ${outcomeColor}`}>{outcomeLabel}</div>
